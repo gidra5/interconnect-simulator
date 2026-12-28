@@ -1,0 +1,22 @@
+dialog:has(#sweepLab){width:min(1500px,97vw);max-height:96dvh}
+.sweepHeader,.sweepTools,.sweepFields,.sweepFocus{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sweepHeader{align-items:end;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid #dde4ec}
+.sweepHeader label,.sweepFields label,.sweepTools label{margin:0;min-width:0}
+.sweepTools{margin:14px 0;gap:10px}
+#swValid:not(:empty){font-size:13px;color:#536782;margin-top:9px}
+.sweepTools select{width:auto;max-width:100%;margin:0}
+.sweepTools label{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.sweepTools .sweepFocus{flex:1 1 220px;flex-wrap:nowrap}
+.sweepFocus strong{min-width:59px;color:#4135c5}
+.sweepTools input[type=range]{flex:1 1 130px;min-width:70px;cursor:pointer;accent-color:#5146dc;padding:0;margin:0;box-shadow:none;border:none}
+.sweepDrawing svg{display:block;width:100%;height:auto;border-radius:10px}
+.sweepFields{align-items:end;margin:10px 0 0}
+.sweepFields label{flex:1 1 92px}
+#sweepControls{border-radius:10px;padding:13px;background:#f4f6fc;margin-top:10px}
+#swProgress:not(:empty){font-size:13px;color:#445a7b;margin-top:9px}
+#sweepFigures p{font-size:14px;line-height:1.6;margin-top:8px}
+@media(max-width:650px){.sweepTools select,.sweepHeader label{width:100%}.sweepHeader button{width:100%}.sweepFields label{flex-basis:75px}#trialFooter .actions{flex:1 1 100%}#trialFooter .actions button{flex:1 1 130px}}
+
+#standbyCost{font-size:13px;color:var(--sub);align-self:center}
+#recoverySetup .row,#recoverySetup .actions{flex-wrap:wrap;gap:10px}
+#recoverySetup .actions{margin-left:auto}

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Interconnect simulator</title>
+<style>/* CSS */</style></head>
+<body>
+<header><div class="bar">
+<nav><button class="active" data-page="topology" data-icon="graph">Topology</button><button data-page="structure" data-icon="layers">Structure</button><button data-page="reliability" data-icon="chart">Reliability</button><!-- extra tabs --><button data-page="performance" data-icon="gauge">Performance</button><button data-page="upgrades" data-icon="upgrade">Cost &amp; upgrades</button><button data-page="synthesis" data-icon="plus">Synthesis</button><!-- end extra tabs --></nav>
+<div class="actions"><button id="guide" data-icon="book">Guide</button><button id="export" class="outline" data-icon="download">Export</button></div></div></header>
+<main>
+<button id="mobileControls" aria-expanded="false">Show controls</button>
+<aside class="card">
+<section>
+<h3><i data-icon="cpu"></i>Network model</h3>
+<label>System<select id="system"><option value="J">JUPITER Booster</option><option value="M">MareNostrum 5 ACC</option></select></label>
+<label>Scale</label><div class="seg" id="scale"><button value="demo" class="active">Demo</button><button value="reference">Reference</button><button value="custom">Custom</button></div>
+<label class="presetLabel">Topology preset<select id="preset"></select></label>
+<div id="settings" hidden>
+<h3>Hierarchy<button type="button" class="hint" aria-label="About depth" aria-description="Count the switch tiers from a host to the top, including the ACC core. Extra tiers combine pairs of lower banks through parallel switches. Each new local link runs at 400 Gb/s."></button></h3>
+<div class="grid2">
+<label>Switch tiers<select id="depth"></select></label>
+<label>Ports / switch<button type="button" class="hint" aria-label="About switch radix" aria-description="Hard maximum. Each link uses one physical port for every started 400 Gb/s at each end."></button><input type="number" min="1" max="4096" id="radix"></label>
+<label id="bankLabel">Switches / bank<input type="number" min="1" max="8" id="bank"></label>
+</div>
+<h3>Group layout</h3>
+<div class="grid2">
+<label><span id="groupLabel">Groups</span><input type="number" id="groups"></label>
+<label>Leaves / group<input type="number" id="leaves"></label>
+<label>Spines / group<input type="number" id="spines"></label>
+<label>Hosts / leaf<input type="number" id="hosts"></label>
+<label><span id="widthLabel"></span><input type="number" id="width"></label>
+<label id="perCoreLabel">Switches / core group<input type="number" id="perCore"></label>
+<label>Vacant slots<input type="number" id="spare"></label>
+</div>
+<label id="auxLabel"><input type="checkbox" id="extra"> Cluster and Admin groups</label>
+<label id="trunkLabel">Global trunk capacity<select id="trunk"><option value="1">400 Gb/s</option><option value="2">800 Gb/s</option><option value="4">1,600 Gb/s</option></select></label>
+<label id="ratioLabel">Island contention<select id="ratio"><option value="1">1:1 · full bandwidth</option><option value="2">2:1 · half bandwidth</option><option value="4">4:1 · quarter bandwidth</option></select></label>
+<label><input type="checkbox" id="dual"> Dual attachment · 2 × 400 Gb/s</label>
+<label id="keepPattern" hidden><input type="checkbox" id="keepSynth"> Keep synthesized links</label>
+<p id="estimate"></p><button class="outline wide" id="apply">Build network</button>
+<button id="openDepth" class="text wide">Compare depths →</button>
+</div>
+<p id="summary"></p>
+</section>
+<section id="routePanel">
+<h3><i data-icon="route"></i>Routing</h3>
+<div class="seg" id="mode"><button class="active" value="unicast">1-to-1</button><button value="broadcast">Broadcast</button><button value="gather">Gather</button></div>
+<div class="endpoints">
+<label><span id="rootLabel">Source</span><input type="number" id="root" min="1"></label>
+<button id="swap" data-icon="swap" aria-label="Swap endpoints" title="Swap endpoints"></button>
+<label id="toLabel">Destination<input type="number" id="target" min="1"></label></div>
+<label>Routing policy<select id="policy"><option value="safe">Most reliable</option><option value="short">Fewest hops</option><option value="delay">Lowest transfer delay</option><option value="wide">Widest path</option><option value="bounded">Meet rate &amp; delay</option></select></label>
+<details id="routeSettings" hidden><summary>Transfer settings</summary></details>
+<button class="primary wide" id="trace" data-icon="play">Trace route</button>
+</section>
+<section id="failurePanel"><h3><i data-icon="fault"></i>Faults<button type="button" class="hint" aria-label="About faults" aria-description="Select a node or link on the map to set its outage risk. A group label opens that group."></button><span id="faultNumber" class="count">0</span><button id="clear" class="text" disabled>Clear all</button></h3>
+<div id="clusterRecovery"></div><button class="outline wide" id="profileMap">Failure profile</button><div id="sampleTools" hidden><p id="sampleInfo"></p><div class="quick"><button class="text" id="sampleNext">Next sample</button><button class="text" id="sampleEnd">End sample</button></div></div>
+<div id="faultList"></div>
+<button id="add" class="outline wide" data-icon="plus">Add fault</button>
+<div class="quick"><button class="text" id="cut">Break route link</button><button class="text" id="stress">Load link to 95%</button></div>
+</section>
+<section id="experimentPanel" hidden>
+<h3><i data-icon="chart"></i>Trial settings<button type="button" class="hint" aria-label="About outage sampling" aria-description="One trial starts with the configured network, draws new failures, then checks which hosts can communicate. Failures do not accumulate between trials."></button></h3>
+<div class="grid2"><label>Trials<button type="button" class="hint" aria-label="About trials" aria-description="Number of repetitions per scenario. More trials usually give a steadier average. Repeated trials also improve weighted estimates of path statistics on large networks."></button><input type="number" id="trials" min="1" max="10000" value="300"></label>
+<label>Seed<button type="button" class="hint" aria-label="About the random seed" aria-description="Use the same seed and settings to repeat the random draws. Change the seed for a new series."></button><input type="number" min="0" max="4294967295" id="seed" value="42"></label></div>
+<label>Outage playback<button type="button" class="hint" aria-label="About outage playback" aria-description="Playback changes how often the map updates. It does not change which failures are drawn or how many trials are counted."></button><select id="pace"><option value="watch">Watch selected trials</option><option value="fast">Fast · results only</option><option value="each">Watch every trial</option></select></label>
+<div id="liveCancel"></div>
+<button id="pauseStudy" class="outline wide" hidden>Pause</button><progress id="progress" value="0" max="1" hidden></progress>
+<p id="expStatus"></p>
+</section>
+<section id="params" hidden></section>
+<section id="compareInputs" hidden></section>
+<section id="synthControls" hidden>
+<h3>Combine topologies<button type="button" class="hint" aria-label="About combining networks" aria-description="The base and overlay share vertex IDs. A shared edge counts once. Tree + cubes loads a 15-vertex example."></button></h3>
+<label>Base network<select id="synBase"></select></label>
+<label>Overlay<select id="synOverlay"></select></label>
+<label>Vertices<input id="synN" type="number" min="2" max="4095" value="15"></label>
+<div class="quick"><button class="text" id="synSlide">Tree + cubes</button><button class="text" id="synLarge">1,023 nodes</button></div>
+<button class="primary wide" id="synBuild">Build union</button>
+<p id="synHint"></p>
+<h3>Route on the union</h3>
+<label>Operation<select id="synMode"><option value="unicast">1-to-1</option><option value="broadcast">Broadcast</option><option value="gather">Gather</option></select></label>
+<div class="grid2"><label><span id="synFrom">Source</span><input type="number" id="synRoot" min="0" value="7"></label><label id="synTo">Destination<input type="number" id="synTarget" min="0" value="14"></label></div>
+<label>Policy<select id="synPolicy"><option value="safe">Most reliable</option><option value="short">Fewest hops</option></select></label>
+<button class="outline wide" id="synTrace">Trace route</button>
+<h3>Manual failures<button type="button" class="hint" aria-label="About manual failures" aria-description="Click a vertex or edge to set its risk. Click it again to restore it. Enter one ID to target a vertex or two for a link."></button></h3>
+<div id="directRecovery"></div>
+<label>Outage probability (%)<input type="number" id="synLoss" min="0" max="100" value="100"></label>
+
+<details><summary>Target by vertex ID</summary>
+<div class="grid2"><label>Vertex A<input type="number" id="synA" min="0"></label><label>B (optional)<input type="number" id="synB" min="0"></label></div>
+
+<button class="outline wide" id="synSetFault">Apply or restore</button></details>
+<div class="quick"><button class="text" id="synBreak">Break route link</button><button id="synClear" class="text">Clear all</button></div>
+<div id="synFaults"></div>
+</section>
+</aside>
+<article>
+<div class="title"><div><h1 id="name"></h1> <span class="chip" id="family"></span></div><button id="about" class="text" data-icon="info">Model notes</button></div>
+<div class="stats card" id="stats"></div>
+<div id="topology">
+<div id="liveBox" class="card" hidden></div>
+<div class="card map">
+<div class="maphead"><div class="location"><button id="back" class="outline" title="Back to all groups" hidden>← All</button><input type="hidden" id="scope" value="all"><button id="scopeFault" class="outline" data-icon="fault" title="Group settings" hidden></button></div>
+<div class="zooms"><button id="heat" title="Toggle criticality heatmap" aria-label="Criticality heatmap" aria-pressed="true"><span class="thermalIcon"></span></button><button id="focus" data-icon="route" title="Show only the route"></button><button id="minus" data-icon="minus" title="Zoom out"></button><button id="fit" data-icon="fit" title="Fit network"></button><button id="plus" data-icon="plus" title="Zoom in"></button><button id="expand" data-icon="expand" title="Expand map"></button></div></div>
+<div id="viewport"><canvas id="canvas" aria-label="Network visualization. Select nodes and links to inspect. Drag to pan, scroll to zoom."></canvas><div id="tip" hidden></div></div>
+<div id="player">
+<button id="playPause" data-icon="play" aria-label="Play or pause replay"></button><button id="prevHop" title="Previous step">‹</button>
+<input type="range" id="scrub" min="0" max="5" step="1" value="5" aria-label="Replay step">
+<button id="nextHop" title="Next step">›</button>
+<span id="stepText"></span><label><input type="checkbox" id="follow" checked>Follow</label>
+<select id="speed" aria-label="Replay speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+</div><div class="legend" id="legend"></div>
+</div>
+<div class="card detail" id="detail"><div class="row"><h3 id="routeTitle"></h3><div class="actions"><button class="text" id="inspectRoute" data-icon="list">Details</button><button class="text" id="replay" data-icon="play">Replay</button></div></div>
+<div id="path"></div><div id="routeStats"></div><div id="costStrip"></div></div>
+</div>
+<div id="performance" hidden></div><div id="upgrades" hidden></div><div id="structure" hidden></div>
+<div id="synthesis" hidden>
+<div id="synthTabs" class="seg"><button value="direct" class="active">Direct networks</button><button value="depth">Cluster depth</button></div>
+<div id="depthPanel" hidden></div>
+<div id="directPanel">
+<div class="title"><div><h1 id="synTitle"></h1> <span class="chip">Direct network</span></div><div class="actions"><button class="outline" id="cubeDemo">Q₃ failure demo</button><button id="synSVG" class="outline">SVG</button></div></div>
+<div id="synStats" class="stats card"></div>
+<div class="card panel" id="synDiagram">
+<div class="row" id="cubeBar" hidden><div class="seg" id="cubeChoices"><button value="coarse">Coarse</button><button value="fine">Fine</button><button value="active">Active</button><button value="passive">Passive</button><button value="hybrid">Hybrid</button></div><button id="cubeStudy" class="outline">Simulate failures</button></div>
+<div class="row"><div id="synKey"></div><select id="synView" aria-label="Synthesis view"></select></div>
+<div id="synMap"></div>
+<div class="row" id="synStatus"></div><div id="synPath"></div>
+</div>
+<div class="card panel"><div class="row"><h2>Structural comparison<button type="button" class="hint" aria-label="About structural comparison" aria-description="The base and union are healthy. The live row includes faults and protection. Installed cost includes offline hardware. Set a limit to zero to disable it."></button></h2><button class="outline" id="synCSV">Metrics CSV</button></div><div id="synMetrics"></div>
+<div class="synGrid"><label>Units / vertex<input id="synUnit" type="number" readonly value="1" min="0"></label><label>Units / edge<input id="synWire" type="number" step="any" value="0.02" min="0"></label><label>Max degree S<input id="synDegree" type="number" value="6" min="0"></label><label>Budget (units)<input step="any" id="synBudget" type="number" min="0" value="0"></label></div>
+</div>
+<div class="card panel" id="synStudy"><div class="row"><h2>Search overlays<button type="button" class="hint" aria-label="About overlay search" aria-description="Compares overlays on the same base using fine rerouting. Manual faults and replicas are excluded. Pairs measures average reachability. All up requires every vertex to be connected."></button></h2><button id="synStudyCSV" class="outline" hidden>Study CSV</button></div>
+
+<div class="synGrid"><label>Vertex loss (%)<input type="number" id="synVP" value="2"></label><label>Link loss (%)<input type="number" id="synEP" value="2"></label><label>Trials<input type="number" id="synTrials" value="300"></label><label>Seed<input type="number" id="synSeed" value="42"></label><label>Min pairs (%)<input type="number" id="synMin" value="90"></label><label class="span2">Optimize<select id="synGoal"><option value="lecture">Minimize S × D, then |Q − 1|</option><option value="cost">Lowest installed cost</option><option value="pairs">Highest pair availability</option></select></label><button class="primary" id="synCompare">Compare</button></div>
+<div id="synResults"></div></div>
+<div class="card panel"><h2>Extend a cluster<button type="button" class="hint" aria-label="About cluster extensions" aria-description="Each group becomes one vertex. A new 400 Gb/s link connects the first spine of the lower group to the second spine of the higher one, or the first if alone. Existing links are skipped. The new pattern replaces the previous one."></button></h2><div id="synCluster"></div></div>
+</div>
+</div>
+<div id="reliability" hidden>
+<div class="card panel row" id="routeChoice">
+<label>Routes to test<button class="hint" aria-label="About route averages" aria-description="Applies to both studies. All routes gives every ordered pair of different hosts equal weight, using one shortest path per pair. Connectivity counts blocked pairs. Mean hops and delay use connected pairs only."></button><select id="routeScope"><option value="all">All routes · network average</option><option value="single">One route · source to destination</option></select></label>
+<div id="routeMethod"></div>
+<label id="sourceBudget">Sources per trial<button class="hint" aria-label="About source sampling" aria-description="Reachability is exact. For path statistics we sample extra sources near failed or degraded components and check all destinations from each. We weight each distance group by its actual share of reachable pairs. More sources improve precision and take longer."></button><select id="sourceCount"><option>8</option><option selected>16</option><option>32</option><option>64</option><option>128</option><option>256</option></select></label>
+<div id="probeFields" class="grid2" hidden><label>Source<input type="number" id="probeRoot" min="1"></label><label>Destination<input type="number" id="probeTarget" min="1"></label></div>
+</div>
+<div class="card panel" id="outageSetup">
+<div class="row"><h2>Test connectivity<button type="button" class="hint" aria-label="About connectivity tests" aria-description="This test checks routes after outages. Each trial redraws the failures. Choose all routes or one source and destination above. Compare recovery tests the same outages with different policies."></button></h2><button class="text" id="profileStudy">Edit failure profile</button></div>
+<div id="randomControls">
+<label>What can fail?<button type="button" class="hint" aria-label="About failure scenarios" aria-description="Choose a component type or set independent rates with a failure profile. Compare all runs the baseline and eight separate scenarios. Each correlated outage takes a whole rack, group or region offline. For highest load first, the percentage sets the expected share removed. Load is healthy shortest-path traffic across all host pairs. Ties are randomized. These tests use fine rerouting."></button><select id="scenario"></select></label>
+<label><span id="probLabel">Chance per component (%)</span><input id="prob" type="number" min="0" max="100" step="any" value="2"></label>
+<p id="rateInfo" hidden></p>
+</div>
+<p id="scenarioSummary"></p>
+<div class="row" id="manualHeader"><h3>Manual faults <span class="count" id="included">0</span><button class="hint" aria-label="About manual faults" aria-description="Select nodes, switches, groups or links on the map. A 100% fault is present in every trial. A lower chance is drawn again each trial. Manual faults are shared with Topology."></button></h3>
+<div class="actions"><button class="text" id="manualOnly">Manual only</button><button class="outline" id="pickManual" data-icon="plus">Add fault</button></div></div>
+<div id="testFaults"></div>
+<label id="useManual"><input id="include" type="checkbox" checked> Include manual faults in the test</label>
+<div id="trialFooter" class="row"><div id="trialActions" class="actions"><button class="outline" id="openStress" data-icon="fault">Stress tests</button><button class="outline" id="openSweep" data-icon="chart">Probability sweep</button><button class="primary" id="run" data-icon="play">Run connectivity test</button></div></div>
+</div>
+<div class="card panel" id="recoverySetup"><div class="row"><h2>Recovery policies<button class="hint" aria-label="About recovery policies" aria-description="Coarse removes an affected group after a node outage. Fine reroutes around failed components. Active tries one standby before rerouting. Each policy faces the same primary outages."></button></h2>
+<div class="actions"><button id="compareProtection" class="outline">Compare recovery</button><button id="openRecoverySweep" data-icon="chart" class="primary">Recovery sweep</button></div></div></div>
+<div id="testResults" class="card panel" hidden><div class="row"><h2>Connectivity results</h2><button id="csv" data-icon="download" class="outline" disabled>CSV</button></div>
+<div id="runs"></div><div id="report"></div>
+</div>
+<div id="runComparison" class="card panel" hidden><h2>Compare runs<button type="button" class="hint" aria-label="About saved runs" aria-description="Each run keeps its own topology, probe and faults until you close this page."></button></h2><div id="comparison"></div></div>
+</div>
+</article>
+</main>
+<dialog id="dialog"><div class="row"><h2 id="dialogTitle"></h2><button id="close" data-icon="close" title="Close"></button></div><div id="body"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script id="engine">/* ENGINE */</script>
+<script>/* MAIN */</script></body></html>
